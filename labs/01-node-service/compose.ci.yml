@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_DB: pricing_ci
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ci_user -d pricing_ci"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://ci_user:ci_password@postgres:5432/pricing_ci
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  smoke-test:
+    image: node:20-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    command:
+      - node
+      - -e
+      - |
+        (async () => {
+          const healthRes = await fetch('http://app:3000/health');
+          const health = await healthRes.json();
+          if (healthRes.status !== 200 || health.database !== 'connected') {
+            throw new Error('Health check failed: ' + JSON.stringify(health));
+          }
+          const quoteRes = await fetch('http://app:3000/quote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: [{ id: '1', name: 'ComposeItem', unitPrice: 100, quantity: 10 }],
+              taxRate: 0.1
+            })
+          });
+          const quote = await quoteRes.json();
+          if (quoteRes.status !== 200 || quote.total !== 1045) {
+            throw new Error('Quote check failed: ' + JSON.stringify(quote));
+          }
+          console.log('Compose CI smoke test passed:', { health, quote });
+        })().catch((err) => {
+          console.error(err);
+          process.exit(1);
+        });

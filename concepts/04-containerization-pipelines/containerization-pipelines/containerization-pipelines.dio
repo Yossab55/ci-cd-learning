@@ -1,0 +1,94 @@
+<mxfile host="Electron" modified="2026-12-19T17:10:00.000Z" agent="Antigravity" version="21.6.8" type="device">
+  <diagram id="phase04-containerization-pipelines" name="Phase 04: Multi-Stage BuildKit DAG &amp; Ephemeral Compose CI">
+    <mxGraphModel dx="1422" dy="880" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1380" pageHeight="820" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="Phase 04: Multi-Stage BuildKit DAG, Remote Layer Cache (mode=max) &amp; Ephemeral Compose CI" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=19;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="120" y="20" width="1140" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Multi-Stage Dockerfile Container -->
+        <mxCell id="dockerfile-box" value="Multi-Stage Dockerfile DAG (labs/01-node-service/Dockerfile) | Build Context: 1.38 kB (.dockerignore)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;fontColor=#0F172A;fontStyle=1;fontSize=12;rounded=1;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="840" height="350" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stage-base" value="Stage 0: base&#xa;FROM node:20-alpine&#xa;WORKDIR /app" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontStyle=1;fontSize=12;" vertex="1" parent="dockerfile-box">
+          <mxGeometry x="25" y="135" width="160" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stage-prod-deps" value="Stage 1A: prod-deps&#xa;COPY package*.json&#xa;RUN npm ci --omit=dev&#xa;(pg only — zero devDeps)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontStyle=1;fontSize=11;" vertex="1" parent="dockerfile-box">
+          <mxGeometry x="245" y="55" width="220" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stage-builder" value="Stage 1B: builder (Discarded)&#xa;COPY package*.json + npm ci&#xa;COPY tsconfig.build.json + src/&#xa;RUN npm run build:prod -&gt; dist/src/" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontStyle=1;fontSize=11;" vertex="1" parent="dockerfile-box">
+          <mxGeometry x="245" y="205" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stage-production" value="Stage 2: production (193 MB)&#xa;COPY --from=prod-deps node_modules&#xa;COPY --from=builder dist/&#xa;USER node (UID 1000) | HEALTHCHECK&#xa;CMD ['node', 'dist/src/index.js']" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontStyle=1;fontSize=11;" vertex="1" parent="dockerfile-box">
+          <mxGeometry x="545" y="115" width="265" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows inside Dockerfile DAG -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#0284C7;" edge="1" parent="dockerfile-box" source="stage-base" target="stage-prod-deps">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#0284C7;" edge="1" parent="dockerfile-box" source="stage-base" target="stage-builder">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="node_modules" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#D97706;fontSize=10;fontStyle=1;" edge="1" parent="dockerfile-box" source="stage-prod-deps" target="stage-production">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="dist/src/" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#16A34A;fontSize=10;fontStyle=1;" edge="1" parent="dockerfile-box" source="stage-builder" target="stage-production">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Remote BuildKit Cache & GHCR -->
+        <mxCell id="buildx-cache" value="GitHub Actions Cache (type=gha)&#xa;cache-to: type=gha,mode=max&#xa;Caches ALL DAG stages across VMs" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#EEF2FF;strokeColor=#4F46E5;fontColor=#312E81;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="960" y="95" width="340" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ghcr" value="GHCR (ghcr.io)&#xa;Pushes ONLY Stage 2 (production)&#xa;Immutable @sha256:... (Zero devDeps)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="960" y="265" width="340" height="115" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e-cache" value="Buildx cache-from / cache-to" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;dashed=1;strokeColor=#4F46E5;fontSize=10;fontStyle=1;" edge="1" parent="1" source="dockerfile-box" target="buildx-cache">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-push" value="docker/build-push-action@v6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#D97706;fontSize=10;fontStyle=1;" edge="1" parent="1" source="stage-production" target="ghcr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Ephemeral Docker Compose CI Section -->
+        <mxCell id="compose-box" value="Ephemeral Docker Compose CI Runner (compose.ci.yml) — Identical on Laptop &amp; GitHub Actions (ci.yml)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#065F46;fontStyle=1;fontSize=12;rounded=1;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="470" width="1260" height="290" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c-pg" value="Service: postgres&#xa;postgres:16-alpine&#xa;healthcheck: pg_isready" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#10B981;fontColor=#064E3B;fontStyle=1;fontSize=12;" vertex="1" parent="compose-box">
+          <mxGeometry x="50" y="85" width="240" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c-app" value="Service: app (target: production)&#xa;depends_on: postgres (service_healthy)&#xa;DATABASE_URL=...&#xa;healthcheck: GET /health" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontColor=#064E3B;fontStyle=1;fontSize=12;" vertex="1" parent="compose-box">
+          <mxGeometry x="410" y="80" width="310" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c-smoke" value="Service: smoke-test (node:20-alpine)&#xa;depends_on: app (service_healthy)&#xa;1. GET /health -&gt; connected&#xa;2. POST /quote -&gt; total: 1045&#xa;--exit-code-from smoke-test" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#047857;fontColor=#064E3B;fontStyle=1;fontSize=11;" vertex="1" parent="compose-box">
+          <mxGeometry x="830" y="75" width="330" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c-teardown" value="Teardown (if: always()): docker compose -f compose.ci.yml down -v --remove-orphans (Zero state leakage)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#EF4444;fontColor=#7F1D1D;fontStyle=1;fontSize=11;" vertex="1" parent="compose-box">
+          <mxGeometry x="50" y="215" width="1110" height="44" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ec1" value="service_healthy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#059669;fontSize=10;fontStyle=1;" edge="1" parent="compose-box" source="c-pg" target="c-app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2" value="service_healthy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#047857;fontSize=10;fontStyle=1;" edge="1" parent="compose-box" source="c-app" target="c-smoke">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -118,3 +118,26 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci_user:ci_password@localhost:5432/pricing_test
         run: npm run test:integration:shard${{ matrix.shard }}
+
+  # -------------------------------------------------------------------------
+  # Job 3: Ephemeral Containerized Smoke Test via Docker Compose
+  # -------------------------------------------------------------------------
+  compose-smoke-test:
+    name: Containerized E2E Smoke Test (Compose)
+    needs: quality-gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Run Ephemeral Compose Stack (App + Postgres + Smoke Probe)
+        run: |
+          docker compose -f labs/01-node-service/compose.ci.yml up \
+            --build \
+            --abort-on-container-exit \
+            --exit-code-from smoke-test
+
+      - name: Teardown Ephemeral Compose Stack & Volumes
+        if: always()
+        run: docker compose -f labs/01-node-service/compose.ci.yml down -v --remove-orphans

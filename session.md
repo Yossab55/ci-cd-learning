@@ -1,10 +1,10 @@
-# Session Log: 2026-11-23 / Milestone: Phase 03 — Continuous Delivery (CD) Completed
+# Session Log: 2026-12-19 / Milestone: Phase 04 — Containerization & Pipelines Completed
 
 ## 📊 Curriculum Progress Tracker
 
 ```text
-Progress: [█████░░░░░░░] 43% Complete (3 of 7 Phases Mastered)
-Current Milestone: Phase 03 — Continuous Delivery (CD) (Mastered) -> Next: Phase 04 — Containerization in CI/CD
+Progress: [███████░░░░░] 57% Complete (4 of 7 Phases Mastered)
+Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next: Phase 05 — Zero-Downtime Deployment Strategies
 ```
 
 ### 🗺️ Curriculum Roadmap & Remaining Lessons:
@@ -14,12 +14,40 @@ Current Milestone: Phase 03 — Continuous Delivery (CD) (Mastered) -> Next: Pha
 | **01** | **The Foundations & The "Why"** | ✅ Mastered | **Completed:**<br>• The Software Crisis & Integration Hell<br>• Syntactic vs Semantic merge conflicts<br>• Branch divergence risk formula ($N \times T^2$)<br>• Shift-Left principle & Cost-of-Defect curve<br>• 4 DORA Metrics (Deployment Frequency, Lead Time, MTTR, CFR)<br>• Knight Capital $440M manual deployment disaster |
 | **02** | **Continuous Integration (CI)** | ✅ Mastered | **Completed:**<br>• Trunk-Based Development vs GitFlow<br>• Physics of testing: In-memory unit vs I/O integration tests<br>• The Test Automation Pyramid vs Ice Cream Cone anti-pattern<br>• Runner cloud architecture: Steps (shared VM) vs Jobs (isolated VMs)<br>• The Artifact Bridge (`upload-artifact` / `download-artifact`)<br>• Hermetic builds: `npm ci` vs `npm install` & deterministic lockfile cache invalidation<br>• Database integration tests in CI using ephemeral `services:` (`postgres:16-alpine`) & `pg_isready` health checks<br>• Host-VM vs container networking & `beforeEach` `TRUNCATE` isolation<br>• Test sharding & parallel matrix builds (`strategy.matrix` with `fail-fast: false`)<br>• Lab 01: `PromoRepository`, `generateQuoteWithPromo()`, integration shards 1 & 2, and `ci.yml` |
 | **03** | **Continuous Delivery (CD)** | ✅ Mastered | **Completed:**<br>• Artifacts vs source (`dist/`), `retention-days` TTL, and GHCR vs temporary CI artifacts<br>• Build Once, Deploy Anywhere & immutable addressing (`v*.*.*` SemVer tags + `@sha256:...` digests)<br>• 12-Factor runtime config (`DATABASE_URL` injected via OS env, zero baked `.env`) & environment parity<br>• Least-privilege `GITHUB_TOKEN` (`contents: read`, `packages: write`) vs PATs<br>• 3-hop cross-VM output chain (`$GITHUB_OUTPUT` $\to$ `outputs:` $\to$ `needs.<job>.outputs.*`) & direct `needs:` visibility rule<br>• Deep `/health` probe (`SELECT 1`) + `curl -fsS` (`--fail`) Staging smoke test & `environment: production` human approval gate<br>• Lab 01 HTTP server (`src/index.ts`), `server.test.ts`, `Dockerfile`, `.dockerignore`, `.github/workflows/cd.yml`, Phase 03 guide & Draw.io diagram, and Logseq notes (`CI___CD.md`) |
-| **04** | **Containerization in CI/CD** | ⏳ Remaining | • Docker multi-stage builds (Builder vs Lean production image)<br>• Layer caching in CI (`docker/build-push-action` cache backends)<br>• Ephemeral test runners and Docker Compose in CI |
+| **04** | **Containerization in CI/CD** | ✅ Mastered | **Completed:**<br>• OCI union filesystem whiteout illusion (`npm prune` / `rm -rf` vs `COPY --from=` multi-stage isolation)<br>• 4-stage BuildKit DAG (`base`, parallel `prod-deps` & `builder`, lean non-root `production` stage)<br>• Build context minimization (`.dockerignore` 29.22 kB $\to$ 1.38 kB) & image reduction (234 MB $\to$ 193 MB)<br>• Ephemeral CI runner cache persistence (`docker/setup-buildx-action@v3`, `type=gha` vs `type=registry`, `mode=max` vs `mode=min`)<br>• Ephemeral Docker Compose CI smoke stack (`compose.ci.yml` with `service_healthy` gates & `down -v`) |
 | **05** | **Zero-Downtime Deployment Strategies** | ⏳ Remaining | • Blue/Green deployments & instant traffic cutover<br>• Canary releases with synthetic metric analysis<br>• Rolling updates & automated health rollback triggers<br>• Feature flags (launchdarkly/openfeature pattern) |
 | **06** | **DevSecOps & Supply Chain Security** | ⏳ Remaining | • SAST (Semgrep / SonarQube) & DAST (OWASP ZAP)<br>• Dependency vulnerability scanning (Snyk / npm audit)<br>• Container image scanning (Trivy)<br>• Software Bill of Materials (SBOM) & cryptographic signing (Sigstore/Cosign) |
 | **07** | **GitOps & Cloud-Native Delivery** | ⏳ Remaining | • Declarative Kubernetes state & infrastructure as code<br>• Push-based pipelines vs Pull-based GitOps reconcilers<br>• ArgoCD & Flux continuous state enforcement |
 
 ---
+
+## 1. What Happened in This Session (2026-12-19)
+- **Feature / Goal Completed**: Completed **Phase 04 — Containerization & Pipelines** via Socratic mentoring, Senior Deep Dive, hands-on Lab 01 multi-stage container refactor, BuildKit remote caching in CD, ephemeral Docker Compose E2E smoke testing in CI, and Phase 04 guide + Draw.io diagram.
+- **Key Changes**:
+  - `labs/01-node-service/tsconfig.build.json` & `package.json`: Added `build:prod` (`tsc -p tsconfig.build.json`) compiling only `src/**/*` for production containers while keeping `npm run build` (`src` + `tests`) intact for CI test shards.
+  - `labs/01-node-service/Dockerfile` & `.dockerignore`: Refactored to a 4-stage BuildKit DAG (`base`, `prod-deps`, `builder`, `production`) isolating runtime `node_modules` (`pg` only), excluding `tests/`/`src/`/`tsconfig*.json`/`devDependencies` from the final image, adding a container `HEALTHCHECK`, and preserving non-root `USER node`.
+  - `labs/01-node-service/compose.ci.yml`: Built an ephemeral Docker Compose CI stack (`postgres:16-alpine`, `app`, `smoke-test`) wired with `condition: service_healthy` dependencies verifying `GET /health` (`database: "connected"`) and `POST /quote` (`total: 1045`).
+  - `.github/workflows/cd.yml` & `.github/workflows/ci.yml`: Added `docker/setup-buildx-action@v3` + `cache-from: type=gha` / `cache-to: type=gha,mode=max` (`target: production`) in `cd.yml`, and added `compose-smoke-test` with `if: always()` `down -v --remove-orphans` teardown in `ci.yml`.
+  - `concepts/04-containerization-pipelines/containerization-pipelines/containerization-pipelines.md` & `.dio`: Authored Phase 04 deep dive and Draw.io architecture diagram; marked Phase 04 `✅ Mastered` in `AGENTS.md`.
+- **Verification**:
+  - `npm run lint`, `npm run typecheck`, `npm run test:ts` (10/10 passed), `npm run build`, and `npm run build:prod` exited `0`.
+  - Docker benchmark: build context shrank from `29.22 kB` $\to$ `1.38 kB`; image size shrank from `234 MB` (`234,479,119` bytes) $\to$ `193 MB` (`192,861,119` bytes); verified `/app` runs as `uid=1000(node)` with only `dist/src/`, `package.json`, and runtime `pg` (zero `typescript`, `src/`, or `tests/`).
+  - `docker compose -f labs/01-node-service/compose.ci.yml up --build --abort-on-container-exit --exit-code-from smoke-test` passed (`smoke-test-1 exited with code 0`) and tore down cleanly.
+  - YAML validation (`.github/workflows/ci.yml`, `.github/workflows/cd.yml`, `labs/01-node-service/compose.ci.yml`) and Draw.io XML validation exited `0`.
+- **Git Commits**:
+  - `feat(lab01): refactor Dockerfile to 4-stage build and add ephemeral Compose CI stack` (`24f855b`)
+  - `ci: add BuildKit GHA caching to cd.yml and Compose smoke test to ci.yml` (`a8632d2`)
+  - `docs(phase04): add Containerization & Pipelines guide, Draw.io diagram, and mark Phase 04 mastered` (`43aa2c2`)
+
+## 2. Companion Agent Actions
+- **Mentor Protocol**: `my-mentor` (`13498b9d-d668-439d-95ea-0c9bdf9ce72b`) -> Guided Yossab Socratically through union filesystem whiteout markers, ephemeral VM cache amnesia, multi-stage `COPY --from=` artifact cherry-picking, `npm ci --omit=dev` / native `bcrypt` toolchain isolation (Option B), and `type=gha` (`mode=max`) vs `type=registry`, then delivered the Phase 04 Senior Deep Dive.
+
+## 3. What Could Be Next (Roadmap for Next Session)
+1. [ ] Begin **Phase 05 — Zero-Downtime Deployment Strategies**: Blue/Green deployments, Canary releases with metric analysis, Rolling updates with automated health rollback triggers, and Feature Flags.
+
+---
+
+## Previous Session: 2026-11-23 / Milestone: Phase 03 — Continuous Delivery (CD) Completed
 
 ## 1. What Happened in This Session (2026-11-23)
 - **Feature / Goal Completed**: Completed **Phase 03 — Continuous Delivery (CD)** hands-on implementation, verification, documentation, and Logseq knowledge sync.

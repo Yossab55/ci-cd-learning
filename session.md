@@ -1,10 +1,10 @@
-# Session Log: 2026-12-19 / Milestone: Phase 04 — Containerization & Pipelines Completed
+# Session Log: 2026-12-21 / Milestone: Phase 05 — Zero-Downtime Deployment Strategies Completed
 
 ## 📊 Curriculum Progress Tracker
 
 ```text
-Progress: [███████░░░░░] 57% Complete (4 of 7 Phases Mastered)
-Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next: Phase 05 — Zero-Downtime Deployment Strategies
+Progress: [█████████░░░] 71% Complete (5 of 7 Phases Mastered)
+Current Milestone: Phase 05 — Zero-Downtime Deployment Strategies (Mastered) -> Next: Phase 06 — DevSecOps & Supply Chain Security
 ```
 
 ### 🗺️ Curriculum Roadmap & Remaining Lessons:
@@ -15,13 +15,38 @@ Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next:
 | **02** | **Continuous Integration (CI)** | ✅ Mastered | **Completed:**<br>• Trunk-Based Development vs GitFlow<br>• Physics of testing: In-memory unit vs I/O integration tests<br>• The Test Automation Pyramid vs Ice Cream Cone anti-pattern<br>• Runner cloud architecture: Steps (shared VM) vs Jobs (isolated VMs)<br>• The Artifact Bridge (`upload-artifact` / `download-artifact`)<br>• Hermetic builds: `npm ci` vs `npm install` & deterministic lockfile cache invalidation<br>• Database integration tests in CI using ephemeral `services:` (`postgres:16-alpine`) & `pg_isready` health checks<br>• Host-VM vs container networking & `beforeEach` `TRUNCATE` isolation<br>• Test sharding & parallel matrix builds (`strategy.matrix` with `fail-fast: false`)<br>• Lab 01: `PromoRepository`, `generateQuoteWithPromo()`, integration shards 1 & 2, and `ci.yml` |
 | **03** | **Continuous Delivery (CD)** | ✅ Mastered | **Completed:**<br>• Artifacts vs source (`dist/`), `retention-days` TTL, and GHCR vs temporary CI artifacts<br>• Build Once, Deploy Anywhere & immutable addressing (`v*.*.*` SemVer tags + `@sha256:...` digests)<br>• 12-Factor runtime config (`DATABASE_URL` injected via OS env, zero baked `.env`) & environment parity<br>• Least-privilege `GITHUB_TOKEN` (`contents: read`, `packages: write`) vs PATs<br>• 3-hop cross-VM output chain (`$GITHUB_OUTPUT` $\to$ `outputs:` $\to$ `needs.<job>.outputs.*`) & direct `needs:` visibility rule<br>• Deep `/health` probe (`SELECT 1`) + `curl -fsS` (`--fail`) Staging smoke test & `environment: production` human approval gate<br>• Lab 01 HTTP server (`src/index.ts`), `server.test.ts`, `Dockerfile`, `.dockerignore`, `.github/workflows/cd.yml`, Phase 03 guide & Draw.io diagram, and Logseq notes (`CI___CD.md`) |
 | **04** | **Containerization in CI/CD** | ✅ Mastered | **Completed:**<br>• OCI union filesystem whiteout illusion (`npm prune` / `rm -rf` vs `COPY --from=` multi-stage isolation)<br>• 4-stage BuildKit DAG (`base`, parallel `prod-deps` & `builder`, lean non-root `production` stage)<br>• Build context minimization (`.dockerignore` 29.22 kB $\to$ 1.38 kB) & image reduction (234 MB $\to$ 193 MB)<br>• Ephemeral CI runner cache persistence (`docker/setup-buildx-action@v3`, `type=gha` vs `type=registry`, `mode=max` vs `mode=min`)<br>• Ephemeral Docker Compose CI smoke stack (`compose.ci.yml` with `service_healthy` gates & `down -v`) |
-| **05** | **Zero-Downtime Deployment Strategies** | ⏳ Remaining | • Blue/Green deployments & instant traffic cutover<br>• Canary releases with synthetic metric analysis<br>• Rolling updates & automated health rollback triggers<br>• Feature flags (launchdarkly/openfeature pattern) |
+| **05** | **Zero-Downtime Deployment Strategies** | ✅ Mastered | **Completed:**<br>• `Recreate` dark window (`ECONNREFUSED` / `502`), `SIGTERM` $\to$ `SIGKILL` & HTTP Keep-Alive socket traps<br>• Liveness (`GET /health/live`) vs Readiness (`GET /health/ready`) probes & avoiding Cascading Restart Storms<br>• Graceful `SIGTERM` draining (`isShuttingDown` $\to$ `503` + `server.closeIdleConnections()`)<br>• Blue/Green (`B -> A -> C` state machine + golden soak window) & shared-DB Expand-and-Contract schemas<br>• Canary Releases (weighted Nginx split + `SIGHUP` graceful worker reload + `proxy_next_upstream` failover)<br>• Runtime Feature Flags (`FEATURE_LOYALTY_BONUS` + `X-Feature-Preview` QA dark preview) & flag hygiene<br>• Lab 01 Zero-Downtime Sandbox (`compose.zero-downtime.yml`, `nginx.conf`, `shift-traffic.sh`, `verify-zero-downtime.mjs` with `0` dropped requests) |
 | **06** | **DevSecOps & Supply Chain Security** | ⏳ Remaining | • SAST (Semgrep / SonarQube) & DAST (OWASP ZAP)<br>• Dependency vulnerability scanning (Snyk / npm audit)<br>• Container image scanning (Trivy)<br>• Software Bill of Materials (SBOM) & cryptographic signing (Sigstore/Cosign) |
 | **07** | **GitOps & Cloud-Native Delivery** | ⏳ Remaining | • Declarative Kubernetes state & infrastructure as code<br>• Push-based pipelines vs Pull-based GitOps reconcilers<br>• ArgoCD & Flux continuous state enforcement |
 
 ---
 
-## 1. What Happened in This Session (2026-12-19)
+## 1. What Happened in This Session (2026-12-21)
+- **Feature / Goal Completed**: Completed **Phase 05 — Zero-Downtime Deployment Strategies** via Socratic mentoring, Senior Deep Dive, hands-on Lab 01 probe/feature-flag upgrades, Nginx Blue/Green & Canary Docker Compose sandbox, automated zero-downtime load verification, and Phase 05 guide + Draw.io diagram.
+- **Key Changes**:
+  - `labs/01-node-service/src/feature-flags.ts` & `src/index.ts`: Added separate `GET /health/live` (event-loop only) and `GET /health/ready` (`SELECT 1` + `!isShuttingDown`), `X-App-Version` / `X-Feature-Loyalty-Bonus` headers, `DRAIN_DELAY_MS` + `server.closeIdleConnections()` graceful shutdown, and `FEATURE_LOYALTY_BONUS` / `X-Feature-Preview: loyalty_tier_bonus` dark-launch feature flag.
+  - `labs/01-node-service/tests/server.test.ts`, `Dockerfile`, `.dockerignore`, `package.json`: Added Liveness/draining/feature-flag unit tests (12/12 passing), updated container `HEALTHCHECK` to `/health/ready`, excluded `nginx` & `scripts` from build context, and added `test:zero-downtime` script.
+  - `labs/01-node-service/compose.zero-downtime.yml`, `nginx/nginx.conf`, `scripts/shift-traffic.sh`, `scripts/verify-zero-downtime.mjs`: Built full Blue/Green + Canary sandbox implementing `(B)` readiness gate $\to$ `(A)` `nginx -s reload` (`SIGHUP`) $\to$ `(C)` `SIGTERM` drain, plus automated continuous-load verification.
+  - `concepts/05-zero-downtime-deployments/zero-downtime-deployments/zero-downtime-deployments.md` & `.dio`: Authored Phase 05 deep dive and Draw.io architecture diagram; marked Phase 05 `✅ Mastered` in `AGENTS.md`.
+- **Verification**:
+  - `npm run lint`, `npm run typecheck`, `npm run test:ts` (12/12 passed), `npm run build`, and `npm run build:prod` exited `0`.
+  - `docker compose -f labs/01-node-service/compose.ci.yml up --build --abort-on-container-exit --exit-code-from smoke-test` passed and tore down cleanly.
+  - `verify-zero-downtime.mjs` against `compose.zero-downtime.yml` passed with **`0` dropped requests** across 47 continuous background requests (`28` Blue, `19` Green) and 100 phased samples (Baseline `20/20` Blue, QA Feature Preview `total: 990`, 50/50 Canary `23` Blue / `17` Green, Full Cutover `20/20` Green with Blue drained, and Instant Rollback `20/20` Blue).
+  - XML (`.dio`) and YAML (`compose.zero-downtime.yml`) validation exited `0`.
+- **Git Commits**:
+  - `feat(lab01): add /health/live, /health/ready drain state, and feature-flag pricing` (`149dea5`)
+  - `feat(lab01): add Nginx Blue/Green Canary sandbox and zero-downtime test suite` (`1a26fb4`)
+  - `docs(phase05): add Zero-Downtime Deployment guide, Draw.io diagram, and mark Phase 05 mastered` (`fb1078f`)
+
+## 2. Companion Agent Actions
+- **Mentor Protocol**: `my-mentor` (`14f1a864-911d-446e-9052-5a69b03b6fdc`) -> Guided Yossab Socratically through `Recreate` network/DB failures, Blue/Green derivation, shared-DB Expand-and-Contract schemas, Liveness vs Readiness (Cascading Restart Storm), Canary progressive delivery, Feature Flags, Nginx `SIGHUP` graceful reload, and the `B -> A -> C` cutover state machine.
+
+## 3. What Could Be Next (Roadmap for Next Session)
+1. [ ] Begin **Phase 06 — DevSecOps & Supply Chain Security**: SAST, DAST, dependency & Trivy container scanning, SBOM generation, and cryptographic image signing (Sigstore/Cosign).
+
+---
+
+## Previous Session: 2026-12-19 / Milestone: Phase 04 — Containerization & Pipelines Completed
 - **Feature / Goal Completed**: Completed **Phase 04 — Containerization & Pipelines** via Socratic mentoring, Senior Deep Dive, hands-on Lab 01 multi-stage container refactor, BuildKit remote caching in CD, ephemeral Docker Compose E2E smoke testing in CI, and Phase 04 guide + Draw.io diagram.
 - **Key Changes**:
   - `labs/01-node-service/tsconfig.build.json` & `package.json`: Added `build:prod` (`tsc -p tsconfig.build.json`) compiling only `src/**/*` for production containers while keeping `npm run build` (`src` + `tests`) intact for CI test shards.
@@ -42,7 +67,7 @@ Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next:
 ## 2. Companion Agent Actions
 - **Mentor Protocol**: `my-mentor` (`13498b9d-d668-439d-95ea-0c9bdf9ce72b`) -> Guided Yossab Socratically through union filesystem whiteout markers, ephemeral VM cache amnesia, multi-stage `COPY --from=` artifact cherry-picking, `npm ci --omit=dev` / native `bcrypt` toolchain isolation (Option B), and `type=gha` (`mode=max`) vs `type=registry`, then delivered the Phase 04 Senior Deep Dive.
 
-## 3. What Could Be Next (Roadmap for Next Session)
+## 3. What Could Be Next (Roadmap for Previous Session)
 1. [ ] Begin **Phase 05 — Zero-Downtime Deployment Strategies**: Blue/Green deployments, Canary releases with metric analysis, Rolling updates with automated health rollback triggers, and Feature Flags.
 
 ---
@@ -70,7 +95,7 @@ Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next:
 - **Mentor Protocol**: `my-mentor` (`146b768d-c6f4-429f-b15a-5697195a74ef`) -> Guided Yossab Socratically through `on: push: tags:`, `packages: write`, `$GITHUB_OUTPUT` $\to$ `outputs:` $\to$ `needs:` cross-VM chain, `environment:` protection rules vs `if:`, Build-Time vs Runtime `CMD`, and delivered Senior Deep Dive on ephemeral `GITHUB_TOKEN`, deep `/health` (`SELECT 1`), and `curl -fsS`.
 - **Session Wrap-Up**: `close-session` (`d8a89576-33c0-448a-a265-2a0ac3c412a1`) -> Reported read-only toolset block; parent agent executed atomic micro-commits, `session.md` update, and `origin/main` push directly.
 
-## 3. What Could Be Next (Roadmap for Next Session)
+## 3. What Could Be Next (Roadmap for Previous Session)
 1. [ ] Optionally configure GitHub Repo `Settings -> Environments` (`staging` and `production` with Required Reviewers) and push a `v1.0.0` tag to watch `cd.yml` execute live on GitHub Actions.
 2. [ ] Begin **Phase 04 — Containerization in CI/CD**: Upgrade `labs/01-node-service/Dockerfile` to a multi-stage build (Builder vs minimal Production image), configure BuildKit layer caching in CI, and compare image size & build speed.
 
@@ -89,7 +114,7 @@ Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next:
 - **Mentor Protocol**: `my-mentor` (`1ddf8c65-caa4-4b92-9045-a979445e7efa`) -> Demystified Artifacts/`actions/*@v4`/GHCR and guided Yossab Socratically through Build-Once-Deploy-Anywhere, `sha256` immutability, 12-Factor config, Environment Parity, Continuous Delivery vs Deployment, and queued the `cd.yml` architecture challenge.
 - **Session Wrap-Up**: `close-session` (`3a8b2743-da59-4b10-9b57-a81259661d98`) -> Inspected repository state and prepared the `AGENTS.md` / `session.md` closeout plan.
 
-## 3. What Could Be Next (Roadmap for Next Session)
+## 3. What Could Be Next (Roadmap for Previous Session)
 1. [ ] Answer `my-mentor`'s two `cd.yml` design questions (SemVer tag trigger + `GITHUB_TOKEN` `packages: write`, and passing the `sha256` digest across jobs + `needs:`/`environment:` gates).
 2. [ ] Design and implement `.github/workflows/cd.yml` for Lab 01 (GHCR push with `@sha256` digest, Staging deploy + smoke test, Production approval gate).
 3. [ ] Create `concepts/03-continuous-delivery/` deep-dive guide & Draw.io diagram and update Logseq notes (`/home/yossab/5-Notes/pages/CI___CD.md`).
@@ -115,7 +140,7 @@ Current Milestone: Phase 04 — Containerization & Pipelines (Mastered) -> Next:
 ## 2. Companion Agent Actions
 - **Mentor Protocol**: `my-mentor` (`1095b0d9-b465-428f-b0a9-07d90258105b`) -> Guided Yossab Socratically through `needs:` fail-fast gating, `pg_isready` health checks vs `sleep`, host-VM vs container networking, `beforeEach` `TRUNCATE` vs `ROLLBACK` isolation, `strategy.matrix` sharding, and reviewed his Option A YAML draft.
 
-## 3. What Could Be Next (Roadmap for Next Session)
+## 3. What Could Be Next (Roadmap for Previous Session)
 1. [ ] Begin Phase 03 — Continuous Delivery (CD): Artifact Registries (GHCR), SemVer + Git tags, Immutable Releases, and Staging vs Production Gates.
 2. [ ] Prepare Lab 01 for immutable artifact packaging and promotion across environments.
 

@@ -13,6 +13,7 @@
     "test:integration": "node --test dist/tests/*.integration.test.js",
     "test:integration:shard1": "node --test dist/tests/promo-repository.integration.test.js",
     "test:integration:shard2": "node --test dist/tests/pricing-with-promo.integration.test.js",
+    "test:zero-downtime": "node scripts/verify-zero-downtime.mjs",
     "lint": "node -e \"console.log('Linting passed: Code complies with style standards.')\""
   },
   "dependencies": {

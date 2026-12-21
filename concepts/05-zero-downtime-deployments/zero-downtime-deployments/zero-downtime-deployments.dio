@@ -1,0 +1,88 @@
+<mxfile host="Electron" modified="2026-12-21T11:55:00.000Z" agent="Antigravity" version="21.6.8" type="device">
+  <diagram id="phase05-zero-downtime" name="Phase 05: Zero-Downtime Blue/Green, Canary &amp; Feature Flags">
+    <mxGraphModel dx="1422" dy="880" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1380" pageHeight="820" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="Phase 05: Zero-Downtime Deployment Architecture (B -&gt; A -&gt; C Cutover, Canary &amp; Feature Flags)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="80" y="20" width="1220" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Client -->
+        <mxCell id="client" value="Live Clients &amp; QA Preview&#xa;POST /quote (total: 1045)&#xa;Header: X-Feature-Preview (total: 990)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;fontColor=#0F172A;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="200" width="250" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Nginx Reverse Proxy -->
+        <mxCell id="nginx" value="Nginx Reverse Proxy (:18080 -&gt; :80)&#xa;(A) Atomic Reload: nginx -s reload (SIGHUP)&#xa;Old workers drain; new workers serve weights&#xa;proxy_next_upstream failover" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="350" y="185" width="300" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Blue Container -->
+        <mxCell id="blue" value="app-blue (v1.0.0-blue)&#xa;GET /health/live -&gt; 200 (Event Loop)&#xa;GET /health/ready -&gt; 200 / 503 (Draining)&#xa;(C) SIGTERM -&gt; closeIdleConnections()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontColor=#1E3A8A;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="740" y="95" width="300" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- Green Container -->
+        <mxCell id="green" value="app-green (v1.1.0-green)&#xa;(B) Readiness Gate: /health/ready == 200&#xa;Feature Flag: FEATURE_LOYALTY_BONUS=false&#xa;Warm Rollback: Flip Nginx weights -&gt; Blue" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="740" y="275" width="300" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- Shared PostgreSQL -->
+        <mxCell id="postgres" value="Shared Production PostgreSQL 16&#xa;(Expand-and-Contract Backward-Compatible Schema)&#xa;Both Blue &amp; Green coexist safely during cutover" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#EDE9FE;strokeColor=#7C3AED;fontColor=#4C1D95;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="175" width="230" height="135" as="geometry" />
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="e-client-nginx" value="0 Dropped Requests" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#334155;" edge="1" parent="1" source="client" target="nginx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-nginx-blue" value="90% -&gt; 0% (Drain)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#2563EB;" edge="1" parent="1" source="nginx" target="blue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-nginx-green" value="10% Canary -&gt; 100%" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#16A34A;" edge="1" parent="1" source="nginx" target="green">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-blue-db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#7C3AED;" edge="1" parent="1" source="blue" target="postgres">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-green-db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#7C3AED;" edge="1" parent="1" source="green" target="postgres">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- State Machine Box -->
+        <mxCell id="state-box" value="Zero-Downtime Cutover State Machine (scripts/shift-traffic.sh)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#334155;fontColor=#0F172A;fontStyle=1;fontSize=12;rounded=1;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="445" width="1300" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="step-b" value="(B) Readiness Gate&#xa;Poll app-green /health/ready&#xa;Wait for SELECT 1 == 200 OK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#14532D;fontStyle=1;fontSize=12;" vertex="1" parent="state-box">
+          <mxGeometry x="30" y="50" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step-a" value="(A) Graceful Router Flip&#xa;Update nginx.conf weights&#xa;nginx -t &amp;&amp; nginx -s reload" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontColor=#78350F;fontStyle=1;fontSize=12;" vertex="1" parent="state-box">
+          <mxGeometry x="350" y="50" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step-soak" value="Golden Bake / Soak Window&#xa;Watch 5xx, p99 &amp; quote totals&#xa;Instant Rollback: flip (A) -&gt; Blue" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontColor=#0C4A6E;fontStyle=1;fontSize=12;" vertex="1" parent="state-box">
+          <mxGeometry x="670" y="50" width="270" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="step-c" value="(C) Graceful Drain&#xa;SIGTERM -&gt; /health/ready=503&#xa;server.closeIdleConnections()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#7F1D1D;fontStyle=1;fontSize=12;" vertex="1" parent="state-box">
+          <mxGeometry x="1000" y="50" width="270" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sb1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#334155;" edge="1" parent="state-box" source="step-b" target="step-a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sb2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#334155;" edge="1" parent="state-box" source="step-a" target="step-soak">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sb3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeWidth=2;strokeColor=#334155;" edge="1" parent="state-box" source="step-soak" target="step-c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Verification Banner -->
+        <mxCell id="banner" value="Lab 01 Verified Result: 47 continuous load requests + 100 phased samples across Baseline -&gt; Feature Flag Preview -&gt; 50/50 Canary -&gt; 100% Green (Blue Drained) -&gt; Instant Rollback = 0 Dropped Requests" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#065F46;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="655" width="1300" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
